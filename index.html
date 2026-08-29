@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calculateur de prix — Atelier</title>
+<style>
+  :root {
+    --bg:#16211C; --panel:#1E2C25; --panel-soft:#243630; --line:#35493F;
+    --ivory:#F2EDE3; --muted:#9DAFA3; --gold:#C9A227; --gold-soft:#E4C866; --danger:#D98868;
+  }
+  * { box-sizing:border-box; }
+  body {
+    margin:0; min-height:100vh; color:var(--ivory);
+    background:radial-gradient(1200px 600px at 50% -10%, #22332B 0%, var(--bg) 60%);
+    font-family:'Jost', system-ui, -apple-system, sans-serif;
+    padding:28px 16px 60px;
+  }
+  .wrap { max-width:760px; margin:0 auto; display:flex; flex-direction:column; gap:16px; }
+  header { text-align:center; margin-bottom:6px; }
+  .kicker { font-size:11px; letter-spacing:.35em; text-transform:uppercase; color:var(--gold); }
+  h1 { font-family:Georgia, 'Times New Roman', serif; font-weight:500; font-size:36px; margin:6px 0 12px; line-height:1.1; }
+  h1 em { color:var(--gold-soft); }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; }
+  .chips.center { justify-content:center; }
+  .chip {
+    padding:8px 14px; border-radius:999px; cursor:pointer; font-size:13.5px; font-family:inherit;
+    background:transparent; color:var(--ivory); border:1px solid var(--line); transition:all .15s;
+  }
+  .chip.on { background:var(--gold); color:#1B1608; border-color:var(--gold); font-weight:600; }
+  section.card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:18px 18px 20px; display:flex; flex-direction:column; gap:14px; }
+  .sec-title { display:flex; align-items:baseline; gap:10px; margin:0; }
+  .sec-title .num { font-family:Georgia, serif; font-style:italic; color:var(--gold); font-size:20px; }
+  .sec-title h2 { margin:0; font-size:15px; font-weight:600; letter-spacing:.04em; }
+  .row { display:flex; gap:12px; flex-wrap:wrap; }
+  .field { display:flex; flex-direction:column; gap:6px; flex:1; min-width:130px; }
+  .field span { font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+  .inputbox { display:flex; align-items:center; background:var(--panel-soft); border:1px solid var(--line); border-radius:8px; }
+  .inputbox input { width:100%; background:transparent; border:none; outline:none; color:var(--ivory); padding:10px 4px 10px 12px; font-size:16px; font-family:inherit; }
+  .inputbox .suffix { color:var(--muted); padding-right:12px; font-size:13px; white-space:nowrap; }
+  input[type=range] { accent-color:var(--gold); width:100%; }
+  input:focus-visible, button:focus-visible { outline:2px solid var(--gold-soft); outline-offset:2px; }
+  .slider-label { font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+  .slider-label b { color:var(--gold-soft); }
+  .slider-marks { display:flex; justify-content:space-between; font-size:10.5px; color:var(--muted); }
+
+  /* Étiquette prix */
+  .tag-wrap { display:flex; justify-content:center; margin:4px 0 8px; }
+  .tag {
+    position:relative; background:linear-gradient(160deg, #FDF8EC, #EFE6CE); color:#221B0A;
+    border-radius:12px; padding:18px 34px 16px 46px; box-shadow:0 10px 30px rgba(0,0,0,.45); transform:rotate(-1.5deg);
+  }
+  .tag .hole { position:absolute; left:16px; top:50%; transform:translateY(-50%); width:14px; height:14px; border-radius:50%; border:3px solid #B69A55; background:var(--bg); }
+  .tag .lbl { font-size:10.5px; letter-spacing:.25em; text-transform:uppercase; color:#8A7A4E; }
+  .tag .prix { font-family:Georgia, serif; font-size:44px; font-weight:600; line-height:1; }
+  .tag .net { font-size:12px; margin-top:4px; }
+  .net.pos { color:#4E6B3A; } .net.neg { color:#A34A2A; }
+
+  #alerte { margin:0; text-align:center; font-size:13px; color:var(--danger); display:none; }
+
+  .detail { border-color:rgba(201,162,39,.27) !important; }
+  .detail h2 { font-family:Georgia, serif; font-size:22px; font-weight:600; color:var(--gold-soft); margin:0 0 4px; }
+  .ligne { display:flex; justify-content:space-between; font-size:13.5px; color:var(--muted); }
+  .ligne.strong { font-size:15px; color:var(--ivory); font-weight:600; }
+  .ligne.gold { color:var(--gold-soft); }
+  .ligne .val { font-variant-numeric:tabular-nums; }
+  hr { border:none; border-top:1px solid var(--line); margin:4px 0; width:100%; }
+  hr.gold { border-top-color:rgba(201,162,39,.33); }
+  .note { font-size:12px; color:var(--muted); line-height:1.5; margin:8px 0 0; }
+  .note b { color:var(--ivory); font-weight:500; }
+  .footer { text-align:center; }
+  .btn-reset { background:transparent; border:1px solid var(--line); color:var(--muted); border-radius:999px; padding:8px 18px; font-size:12.5px; font-family:inherit; cursor:pointer; }
+  #grillzBloc { display:none; flex-direction:column; gap:14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="kicker">Atelier · Tarification</div>
+    <h1>Calculateur de prix <em id="titreType">— Bagues</em></h1>
+    <div class="chips center" id="chipsType"></div>
+  </header>
+
+  <div class="tag-wrap">
+    <div class="tag">
+      <span class="hole"></span>
+      <div class="lbl">Prix conseillé</div>
+      <div class="prix" id="prixAff">—</div>
+      <div class="net pos" id="netAff"></div>
+    </div>
+  </div>
+
+  <p id="alerte"></p>
+
+  <section class="card">
+    <div class="sec-title"><span class="num">I</span><h2>Métal &amp; fabrication</h2></div>
+    <div id="grillzBloc">
+      <div class="field">
+        <span class="slider-label">Nombre de dents — <b id="dentsAff">1 dent</b></span>
+        <input type="range" id="nbDents" min="1" max="18" step="1" value="1">
+        <div class="slider-marks"><span>1</span><span>6 (sourire haut)</span><span>12</span><span>18</span></div>
+      </div>
+      <div class="row">
+        <div class="field"><span>Kit d'empreinte dentaire</span>
+          <div class="inputbox"><input type="number" inputmode="decimal" id="kitEmpreinte" placeholder="0" step="0.5"><span class="suffix">€</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="chips" id="chipsMetal"></div>
+    <div class="row">
+      <div class="field"><span>Poids</span>
+        <div class="inputbox"><input type="number" inputmode="decimal" id="poids" placeholder="0" step="0.5"><span class="suffix">g</span></div>
+      </div>
+      <div class="field"><span>Prix du métal</span>
+        <div class="inputbox"><input type="number" inputmode="decimal" id="prixMetal" placeholder="0" step="0.01"><span class="suffix">€/g</span></div>
+      </div>
+    </div>
+    <div class="chips" id="chipsPlaquage"></div>
+    <div class="row">
+      <div class="field"><span>Coût plaquage / pièce</span>
+        <div class="inputbox"><input type="number" inputmode="decimal" id="coutPlaquage" placeholder="0" step="0.5"><span class="suffix">€</span></div>
+      </div>
+      <div class="field"><span>Consommables (cire, plâtre, polissage)</span>
+        <div class="inputbox"><input type="number" inputmode="decimal" id="conso" placeholder="0" step="0.5"><span class="suffix">€</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="sec-title"><span class="num">II</span><h2>Pierres</h2></div>
+    <div class="chips" id="chipsPierre"></div>
+    <div class="row" id="pierreFields">
+      <div class="field"><span>Prix unitaire</span>
+        <div class="inputbox"><input type="number" inputmode="decimal" id="prixPierre" placeholder="0" step="0.1"><span class="suffix">€</span></div>
+      </div>
+      <div class="field"><span>Nombre de pierres</span>
+        <div class="inputbox"><input type="number" inputmode="numeric" id="nbPierres" placeholder="0" step="1"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="sec-title"><span class="num">III</span><h2>Main d'œuvre</h2></div>
+    <div class="row">
+      <div class="field"><span>Temps (modelage → finition)</span>
+        <div class="inputbox"><input type="number" inputmode="decimal" id="heures" placeholder="0" step="0.5"><span class="suffix">h</span></div>
+      </div>
+      <div class="field"><span>Taux horaire</span>
+        <div class="inputbox"><input type="number" inputmode="decimal" id="taux" placeholder="0"><span class="suffix">€/h</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="sec-title"><span class="num">IV</span><h2>Frais &amp; marge</h2></div>
+    <div class="row">
+      <div class="field"><span>Emballage + envoi assuré</span>
+        <div class="inputbox"><input type="number" inputmode="decimal" id="envoi" placeholder="0" step="0.5"><span class="suffix">€</span></div>
+      </div>
+      <div class="field"><span>Frais paiement / plateforme</span>
+        <div class="inputbox"><input type="number" inputmode="decimal" id="fraisPct" placeholder="0" step="0.1"><span class="suffix">%</span></div>
+      </div>
+      <div class="field"><span>Cotisations micro (URSSAF)</span>
+        <div class="inputbox"><input type="number" inputmode="decimal" id="urssafPct" placeholder="0" step="0.1"><span class="suffix">%</span></div>
+      </div>
+    </div>
+    <div class="field">
+      <span class="slider-label">Coefficient de marge — <b id="coefAff">× 2,2</b></span>
+      <input type="range" id="coef" min="1.3" max="4" step="0.1" value="2.2">
+    </div>
+  </section>
+
+  <section class="card detail">
+    <h2>Détail du calcul</h2>
+    <div id="detail" style="display:flex; flex-direction:column; gap:8px;"></div>
+    <p class="note">Formule : <b>Prix = (matières + main d'œuvre + envoi) × coefficient</b>, arrondi aux 5 € supérieurs. La marge nette déduit ensuite les frais de paiement et les cotisations micro-entreprise.</p>
+  </section>
+
+  <div class="footer">
+    <button class="btn-reset" id="btnReset">Réinitialiser tous les réglages</button>
+    <p class="note">Tes réglages sont sauvegardés automatiquement sur cet appareil.</p>
+  </div>
+</div>
+
+<script>
+// ——— Données ———
+const TYPES = [
+  { id:"bague", label:"Bague", poids:8, heures:4, grille:{ simple:[80,350], premium:[200,600] } },
+  { id:"bracelet", label:"Bracelet", poids:25, heures:6, grille:{ simple:[120,450], premium:[250,800] } },
+  { id:"grillz", label:"Grillz", poids:3, heures:3, grille:{ simple:[60,150], premium:[150,400] } },
+];
+// Cours août 2026 + prime fournisseur — à réajuster régulièrement
+const METAUX = [
+  { id:"tombac", label:"Tombac / Laiton", prix:0.02 },
+  { id:"bronze", label:"Bronze", prix:0.03 },
+  { id:"cuivre", label:"Cuivre", prix:0.02 },
+  { id:"inox", label:"Acier inox 316L", prix:0.02 },
+  { id:"argent", label:"Argent 925", prix:1.7 },
+  { id:"or9", label:"Or 9k (375)", prix:46 },
+  { id:"or14", label:"Or 14k (585)", prix:71 },
+  { id:"or18", label:"Or 18k (750)", prix:91 },
+];
+const PLAQUAGES = [
+  { id:"aucun", label:"Aucun", cout:0 },
+  { id:"or", label:"Or (sous-couche nickel)", cout:8 },
+  { id:"rhodium", label:"Rhodium", cout:12 },
+];
+const PIERRES = [
+  { id:"aucune", label:"Sans pierre", prix:0 },
+  { id:"cz", label:"Zircone (CZ)", prix:0.4 },
+  { id:"spinelle", label:"Spinelle synthèse", prix:1.5 },
+  { id:"peridot", label:"Péridot", prix:4 },
+  { id:"grenat", label:"Grenat", prix:4 },
+  { id:"amethyste", label:"Améthyste", prix:3 },
+  { id:"topaze", label:"Topaze bleue", prix:5 },
+  { id:"tourmaline", label:"Tourmaline", prix:10 },
+  { id:"moissanite", label:"Moissanite", prix:9 },
+  { id:"saphir", label:"Saphir naturel", prix:15 },
+  { id:"rubis", label:"Rubis", prix:20 },
+  { id:"emeraude", label:"Émeraude labo", prix:12 },
+  { id:"tsavorite", label:"Tsavorite", prix:60 },
+  { id:"diamant", label:"Diamant labo", prix:35 },
+  { id:"diamantnat", label:"Diamant naturel", prix:120 },
+];
+
+// ——— État ———
+const DEFAUT = {
+  type:"bague", nbDents:1, kitEmpreinte:20,
+  metal:"tombac", prixMetal:0.02, poids:8,
+  plaquage:"or", coutPlaquage:8, conso:5,
+  pierre:"cz", prixPierre:0.4, nbPierres:6,
+  heures:4, taux:25,
+  envoi:12, fraisPct:3, urssafPct:12.3, coef:2.2,
+};
+let S = { ...DEFAUT };
+try {
+  const saved = localStorage.getItem("calc-prix-atelier");
+  if (saved) S = { ...DEFAUT, ...JSON.parse(saved) };
+} catch(e) {}
+
+function save() {
+  try { localStorage.setItem("calc-prix-atelier", JSON.stringify(S)); } catch(e) {}
+}
+
+const eur = (n, dec=2) => n.toLocaleString("fr-FR", { minimumFractionDigits:dec, maximumFractionDigits:dec }) + " €";
+const $ = (id) => document.getElementById(id);
+
+// ——— Chips génériques ———
+function renderChips(containerId, options, currentId, onSelect) {
+  const box = $(containerId);
+  box.innerHTML = "";
+  options.forEach(o => {
+    const b = document.createElement("button");
+    b.className = "chip" + (o.id === currentId ? " on" : "");
+    b.textContent = o.label;
+    b.onclick = () => { onSelect(o); renderAll(); save(); };
+    box.appendChild(b);
+  });
+}
+
+// ——— Champs numériques (case vidable = 0, pas de zéro forcé) ———
+const numFields = ["kitEmpreinte","poids","prixMetal","coutPlaquage","conso","prixPierre","nbPierres","heures","taux","envoi","fraisPct","urssafPct"];
+function syncInputs() {
+  numFields.forEach(k => {
+    const el = $(k);
+    if (document.activeElement !== el) el.value = S[k] === 0 ? "" : S[k];
+  });
+  $("nbDents").value = S.nbDents;
+  $("coef").value = S.coef;
+}
+numFields.forEach(k => {
+  $(k).addEventListener("input", (e) => {
+    const v = parseFloat(e.target.value);
+    S[k] = isNaN(v) ? 0 : v;
+    if (k === "nbPierres") S[k] = Math.max(0, Math.round(S[k]));
+    compute(); save();
+  });
+});
+
+// ——— Sélections ———
+function selectType(o) {
+  S.type = o.id;
+  if (o.id === "grillz") { S.poids = 3 * S.nbDents; S.heures = 3 + (S.nbDents - 1) * 0.75; }
+  else { S.poids = o.poids; S.heures = o.heures; }
+}
+function selectMetal(o) { S.metal = o.id; S.prixMetal = o.prix; }
+function selectPlaquage(o) { S.plaquage = o.id; S.coutPlaquage = o.cout; }
+function selectPierre(o) {
+  S.pierre = o.id; S.prixPierre = o.prix;
+  if (o.id === "aucune") S.nbPierres = 0;
+  else if (S.nbPierres === 0) S.nbPierres = 1;
+}
+
+$("nbDents").addEventListener("input", (e) => {
+  S.nbDents = parseInt(e.target.value);
+  S.poids = 3 * S.nbDents;
+  S.heures = 3 + (S.nbDents - 1) * 0.75;
+  $("dentsAff").textContent = S.nbDents + (S.nbDents > 1 ? " dents" : " dent");
+  syncInputs(); compute(); save();
+});
+$("coef").addEventListener("input", (e) => {
+  S.coef = parseFloat(e.target.value);
+  $("coefAff").textContent = "× " + S.coef.toFixed(1).replace(".", ",");
+  compute(); save();
+});
+
+// ——— Calcul ———
+function ligne(label, value, cls="") {
+  return `<div class="ligne ${cls}"><span>${label}</span><span class="val">${value}</span></div>`;
+}
+function compute() {
+  const coutMetal = S.poids * S.prixMetal;
+  const coutPierres = S.nbPierres * S.prixPierre;
+  const coutKit = S.type === "grillz" ? S.kitEmpreinte : 0;
+  const mainOeuvre = S.heures * S.taux;
+  const revient = coutMetal + S.coutPlaquage + S.conso + coutPierres + coutKit + mainOeuvre + S.envoi;
+  const prix = Math.ceil((revient * S.coef) / 5) * 5;
+  const fraisPaiement = prix * (S.fraisPct / 100);
+  const urssaf = prix * (S.urssafPct / 100);
+  const net = prix - revient - fraisPaiement - urssaf;
+  const margePct = prix > 0 ? (net / prix) * 100 : 0;
+
+  $("prixAff").textContent = eur(prix, 0);
+  const netEl = $("netAff");
+  netEl.textContent = "marge nette " + eur(net) + " · " + margePct.toFixed(0) + " %";
+  netEl.className = "net " + (net >= 0 ? "pos" : "neg");
+
+  // Grille indicative
+  const typeObj = TYPES.find(t => t.id === S.type);
+  const premium = S.pierre !== "aucune" && S.prixPierre >= 5;
+  let g;
+  if (S.type === "grillz" && S.nbDents > 2) g = premium ? [400,900] : [300,800];
+  else g = premium ? typeObj.grille.premium : typeObj.grille.simple;
+  const alerte = $("alerte");
+  if (prix < g[0] || prix > g[1]) {
+    alerte.style.display = "block";
+    alerte.textContent = `Hors de ta grille indicative (${g[0]}–${g[1]} € pour ce type de ${typeObj.label.toLowerCase()}) — ajuste la marge ou les coûts.`;
+  } else alerte.style.display = "none";
+
+  // Détail
+  let html = "";
+  html += ligne(`Métal (${S.poids} g)`, eur(coutMetal));
+  if (S.type === "grillz") html += ligne("Kit d'empreinte dentaire", eur(coutKit));
+  html += ligne("Plaquage", eur(S.coutPlaquage));
+  html += ligne("Consommables", eur(S.conso));
+  if (S.nbPierres > 0) html += ligne(`Pierres (${S.nbPierres} ×)`, eur(coutPierres));
+  html += ligne(`Main d'œuvre (${S.heures} h × ${S.taux} €)`, eur(mainOeuvre));
+  html += ligne("Emballage + envoi", eur(S.envoi));
+  html += "<hr>";
+  html += ligne("Coût de revient", eur(revient), "strong");
+  html += ligne(`× ${S.coef.toFixed(1).replace(".", ",")} puis arrondi aux 5 € sup.`, eur(prix, 0), "strong gold");
+  html += "<hr>";
+  html += ligne(`Frais paiement (${S.fraisPct} %)`, "− " + eur(fraisPaiement));
+  html += ligne(`Cotisations URSSAF (${S.urssafPct} %)`, "− " + eur(urssaf));
+  html += ligne("Coût de revient", "− " + eur(revient));
+  html += '<hr class="gold">';
+  html += ligne("Marge nette dans ta poche", eur(net), "strong " + (net >= 0 ? "gold" : ""));
+  $("detail").innerHTML = html;
+}
+
+// ——— Rendu global ———
+function renderAll() {
+  const typeObj = TYPES.find(t => t.id === S.type);
+  $("titreType").textContent = "— " + typeObj.label + "s";
+  $("grillzBloc").style.display = S.type === "grillz" ? "flex" : "none";
+  $("dentsAff").textContent = S.nbDents + (S.nbDents > 1 ? " dents" : " dent");
+  $("coefAff").textContent = "× " + S.coef.toFixed(1).replace(".", ",");
+  $("pierreFields").style.display = S.pierre === "aucune" ? "none" : "flex";
+  renderChips("chipsType", TYPES, S.type, selectType);
+  renderChips("chipsMetal", METAUX, S.metal, selectMetal);
+  renderChips("chipsPlaquage", PLAQUAGES, S.plaquage, selectPlaquage);
+  renderChips("chipsPierre", PIERRES, S.pierre, selectPierre);
+  syncInputs();
+  compute();
+}
+
+$("btnReset").addEventListener("click", () => {
+  if (!confirm("Remettre tous les réglages par défaut ?")) return;
+  S = { ...DEFAUT };
+  try { localStorage.removeItem("calc-prix-atelier"); } catch(e) {}
+  renderAll();
+});
+
+renderAll();
+</script>
+</body>
+</html>
